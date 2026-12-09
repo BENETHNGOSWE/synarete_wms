@@ -119,6 +119,15 @@ frappe.ui.form.on("Site Work Order", {
             }, material);
         }
 
+        if (frm.doc.status === "Pending Final Approval" && (frappe.user_roles || []).some((role) => ["General Manager", "Assistant General Manager"].includes(role))) {
+            frm.add_custom_button(__("Approve Final Closure"), () => {
+                frappe.confirm(
+                    __("Approve final closure of this work order?"),
+                    () => apply_swo_action(frm, "Approve Final Closure")
+                );
+            }, material);
+        }
+
         if (
             ["Approved", "Issued", "In Progress"].includes(frm.doc.status)
             && (roles.can_engineer || roles.can_warehouse)
@@ -146,7 +155,7 @@ frappe.ui.form.on("Site Work Order", {
                         return;
                     }
                     frappe.confirm(
-                        __("Close this Site Work Order? Status will be Closed."),
+                        __("Close this Site Work Order?"),
                         () => apply_swo_action(frm, "Close Work Order")
                     );
                 });
@@ -188,21 +197,32 @@ function warehouse_role_flags() {
 }
 
 function apply_swo_action(frm, action) {
-    return frappe.xcall(
+    // Persist the reviewed quantities before the server workflow reloads the document.
+    const persist = action === "Approve" && frm.is_dirty() ? frm.save() : Promise.resolve();
+    return persist.then(() => frappe.xcall(
         "synarete_wms.synarete_wms.utils.workflow_api.apply_wms_workflow",
         {
             doc: frm.doc,
             action: action,
         }
-    ).then(() => frm.reload_doc());
+    ).then(() => frm.reload_doc()));
 }
 
 function open_or_create_material_issue(frm) {
     if (frm.doc.material_issue) {
-        frappe.set_route("Form", "WMS Material Issue", frm.doc.material_issue);
+        frappe.db.get_value("WMS Material Issue", frm.doc.material_issue, "docstatus").then((r) => {
+            if (r && r.message && cint(r.message.docstatus) === 0) {
+                frappe.set_route("Form", "WMS Material Issue", frm.doc.material_issue);
+                return;
+            }
+            create_material_issue_for_work_order(frm);
+        });
         return;
     }
+    create_material_issue_for_work_order(frm);
+}
 
+function create_material_issue_for_work_order(frm) {
     if (
         !frappe.model.can_create("WMS Material Issue")
         && !warehouse_role_flags().can_warehouse

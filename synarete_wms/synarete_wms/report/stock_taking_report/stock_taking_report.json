@@ -36,6 +36,9 @@
     },
     {
       "role": "System Manager"
+    },
+    {
+      "role": "Warehouse First User"
     }
   ],
   "doctype": "Report",

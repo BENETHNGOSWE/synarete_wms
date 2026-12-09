@@ -4,7 +4,7 @@ app_publisher = "Eveneth Beneth"
 app_description = "Warehouse Management System for Synarete Engineering Limited"
 app_email = "benethemmanueli1701@gmail.com"
 app_license = "MIT"
-app_version = "0.1.97"
+app_version = "0.1.110"
 
 required_apps = ["frappe", "erpnext", "hrms"]
 

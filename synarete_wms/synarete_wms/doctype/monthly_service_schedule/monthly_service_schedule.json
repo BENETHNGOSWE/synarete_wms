@@ -171,6 +171,13 @@
       "write": 1,
       "create": 1,
       "print": 1
+    },
+    {
+      "role": "Warehouse First User",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "print": 1
     }
   ],
   "sort_field": "month_year",

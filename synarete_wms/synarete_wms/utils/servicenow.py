@@ -1169,6 +1169,27 @@ def complete_work_order(name):
 
     assert_work_order_reconciled("ServiceNow Site Work Order", name)
     doc = frappe.get_doc("ServiceNow Site Work Order", name)
+    if doc.process_status == "Pending Final Approval":
+        frappe.throw("This work order is already awaiting final approval.")
+    doc.final_approval_requested_by = frappe.session.user
+    doc.final_approval_requested_on = frappe.utils.now_datetime()
+    doc.process_status = "Pending Final Approval"
+    doc.save(ignore_permissions=True)
+    return doc.name
+
+
+@frappe.whitelist()
+def approve_work_order_final_closure(name):
+    roles = set(frappe.get_roles())
+    if not roles.intersection({"General Manager", "Assistant General Manager"}):
+        frappe.throw("Only the General Manager or Assistant General Manager can approve final closure.")
+    from synarete_wms.synarete_wms.utils.closeout import assert_work_order_reconciled
+    assert_work_order_reconciled("ServiceNow Site Work Order", name)
+    doc = frappe.get_doc("ServiceNow Site Work Order", name)
+    if doc.process_status != "Pending Final Approval":
+        frappe.throw("This work order is not awaiting final approval.")
+    doc.final_approved_by = frappe.session.user
+    doc.final_approved_on = frappe.utils.now_datetime()
     doc.process_status = "Completed"
     doc.save(ignore_permissions=True)
     return doc.name

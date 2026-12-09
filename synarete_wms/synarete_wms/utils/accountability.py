@@ -18,7 +18,7 @@ def compute_issue_split(approved_qty, previous_outstanding, use_outstanding):
     return applied, additional
 
 
-def get_open_balance(engineer, item_code, exclude_material_issue=None):
+def get_open_balance(engineer, item_code, exclude_material_issue=None, exclude_site_work_order=None):
     if not engineer or not item_code:
         return 0
 
@@ -29,21 +29,27 @@ def get_open_balance(engineer, item_code, exclude_material_issue=None):
             "item_code": item_code,
             "outstanding_qty": [">", 0],
         },
-        fields=["name", "outstanding_qty", "material_issue"],
+        fields=["name", "outstanding_qty", "material_issue", "site_work_order"],
     )
 
     total = 0
     for row in rows:
         if exclude_material_issue and row.material_issue == exclude_material_issue:
             continue
+        if exclude_site_work_order and row.site_work_order == exclude_site_work_order:
+            continue
         total += flt(row.outstanding_qty)
     return total
 
 
 @frappe.whitelist()
-def get_engineer_item_outstanding(engineer, item_code):
-    """Return the current field-held balance for a new issue form."""
-    return get_open_balance(engineer, item_code)
+def get_engineer_item_outstanding(engineer, item_code, site_work_order=None):
+    """Return reusable field-held balance, excluding stock already issued to this same work order."""
+    return get_open_balance(
+        engineer,
+        item_code,
+        exclude_site_work_order=site_work_order,
+    )
 
 
 @frappe.whitelist()

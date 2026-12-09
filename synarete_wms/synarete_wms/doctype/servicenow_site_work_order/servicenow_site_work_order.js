@@ -152,8 +152,16 @@ frappe.ui.form.on("ServiceNow Site Work Order", {
                 });
             }, __("Material"));
 
-            if (frm.doc.process_status !== "Completed") {
-                frm.add_custom_button(__("Complete Work Order"), () => {
+            const roles = frappe.user_roles || [];
+            const can_approve_final = roles.includes("General Manager") || roles.includes("Assistant General Manager");
+            if (frm.doc.process_status === "Pending Final Approval" && can_approve_final) {
+                frm.add_custom_button(__("Approve Final Closure"), () => {
+                    frappe.xcall("synarete_wms.synarete_wms.utils.servicenow.approve_work_order_final_closure", { name: frm.doc.name })
+                        .then(() => frm.reload_doc());
+                }, __("Material"));
+            }
+            if (frm.doc.process_status !== "Completed" && frm.doc.process_status !== "Pending Final Approval") {
+                frm.add_custom_button(__("Request Final Closure"), () => {
                     frappe.xcall(
                         "synarete_wms.synarete_wms.utils.closeout.can_complete_work_order",
                         {
@@ -170,7 +178,7 @@ frappe.ui.form.on("ServiceNow Site Work Order", {
                             return;
                         }
                         frappe.confirm(
-                            __("Mark this ServiceNow Site Work Order as completed?"),
+                            __("Submit this ServiceNow Site Work Order for final closure approval?"),
                             () => {
                                 frappe.xcall(
                                     "synarete_wms.synarete_wms.utils.servicenow.complete_work_order",

@@ -15,6 +15,18 @@ class SiteWorkOrder(Document):
             self.status = "Draft"
 
     def validate(self):
+        # Enforce closure requirements on every save path, including native Frappe
+        # workflow actions that may bypass the custom button/API checks.
+        previous = self.get_doc_before_save()
+        previous_status = previous.status if previous else None
+        if self.status == "Pending Final Approval" and previous_status != self.status:
+            from synarete_wms.synarete_wms.utils.closeout import (
+                assert_site_work_order_materials_fully_issued,
+                assert_work_order_reconciled,
+            )
+            assert_site_work_order_materials_fully_issued(self.name)
+            assert_work_order_reconciled("Site Work Order", self.name)
+
         if not self.engineer:
             frappe.throw(
                 "Assign an Engineer so they can see this job when they log in."

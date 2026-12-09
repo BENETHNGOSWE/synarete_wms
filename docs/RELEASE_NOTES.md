@@ -1,3 +1,14 @@
+# Synarete WMS v0.1.98
+
+## Monthly operational consumables for engineers
+
+- Added monthly consumable allocation records for an engineer, reporting month, allocation date, and multiple stock item lines with quantity/UOM.
+- Initial monthly allocations require approval by a Stock Manager or Warehouse Manager before submission. The creator cannot approve their own initial allocation by default.
+- Additional allocations are separate transactions and require a reason.
+- Submitted allocations create a Main Warehouse → Field Issued Warehouse stock transfer, retaining the employee and allocation reference. No expense is posted at transfer; expense is recognized only through the configured consumption process.
+- Added Engineer Monthly Consumables and Annual Engineer Consumables Script Reports. Both are based on submitted allocations; reports support ERPNext export facilities.
+- Added the allocation form and reports to the WMS workspace. Live installation/migration is not included in this repository change.
+
 # Synarete WMS v0.1.97
 
 ## Work Order material approval, reconciliation, and closeout fixes

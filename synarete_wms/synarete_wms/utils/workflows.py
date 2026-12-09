@@ -16,7 +16,8 @@ WORKFLOWS = [
             ("Issued", 0, "Stock User"),
             ("In Progress", 0, "Stock User"),
             ("Completed", 1, "Stock User"),
-            ("Closed", 1, "Stock User"),
+            ("Pending Final Approval", 0, "General Manager"),
+            ("Closed", 1, "General Manager"),
             ("Cancelled", 2, "Stock Manager"),
         ],
         "transitions": [
@@ -30,23 +31,44 @@ WORKFLOWS = [
             ("Pending Stock Review", "Reject", "Rejected", "System Manager", None),
             ("Approved", "Mark Issued", "Issued", "Stock Manager", None),
             ("Issued", "Start Work", "In Progress", "Stock User", None),
-            ("In Progress", "Complete", "Completed", "Stock User", None),
+            ("In Progress", "Complete", "Pending Final Approval", "Stock User", None),
             ("Approved", "Reject", "Rejected", "Stock Manager", None),
-            ("Approved", "Close Work Order", "Closed", "Stock User", None),
-            ("Approved", "Close Work Order", "Closed", "Warehouse Manager", None),
-            ("Approved", "Close Work Order", "Closed", "Stock Manager", None),
-            ("Approved", "Close Work Order", "Closed", "WMS Engineer", None),
-            ("Approved", "Close Work Order", "Closed", "Employee", None),
-            ("Issued", "Close Work Order", "Closed", "Stock User", None),
-            ("Issued", "Close Work Order", "Closed", "Warehouse Manager", None),
-            ("Issued", "Close Work Order", "Closed", "Stock Manager", None),
-            ("Issued", "Close Work Order", "Closed", "WMS Engineer", None),
-            ("Issued", "Close Work Order", "Closed", "Employee", None),
-            ("In Progress", "Close Work Order", "Closed", "Stock User", None),
-            ("In Progress", "Close Work Order", "Closed", "Warehouse Manager", None),
-            ("In Progress", "Close Work Order", "Closed", "Stock Manager", None),
-            ("In Progress", "Close Work Order", "Closed", "WMS Engineer", None),
-            ("In Progress", "Close Work Order", "Closed", "Employee", None),
+            ("Approved", "Close Work Order", "Pending Final Approval", "Stock User", None),
+            ("Approved", "Close Work Order", "Pending Final Approval", "Warehouse Manager", None),
+            ("Approved", "Close Work Order", "Pending Final Approval", "Stock Manager", None),
+            ("Approved", "Close Work Order", "Pending Final Approval", "WMS Engineer", None),
+            ("Approved", "Close Work Order", "Pending Final Approval", "Employee", None),
+            ("Issued", "Close Work Order", "Pending Final Approval", "Stock User", None),
+            ("Issued", "Close Work Order", "Pending Final Approval", "Warehouse Manager", None),
+            ("Issued", "Close Work Order", "Pending Final Approval", "Stock Manager", None),
+            ("Issued", "Close Work Order", "Pending Final Approval", "WMS Engineer", None),
+            ("Issued", "Close Work Order", "Pending Final Approval", "Employee", None),
+            ("In Progress", "Close Work Order", "Pending Final Approval", "Stock User", None),
+            ("In Progress", "Close Work Order", "Pending Final Approval", "Warehouse Manager", None),
+            ("In Progress", "Close Work Order", "Pending Final Approval", "Stock Manager", None),
+            ("In Progress", "Close Work Order", "Pending Final Approval", "WMS Engineer", None),
+            ("In Progress", "Close Work Order", "Pending Final Approval", "Employee", None),
+            ("Pending Final Approval", "Approve Final Closure", "Closed", "General Manager", None),
+            ("Pending Final Approval", "Approve Final Closure", "Closed", "Assistant General Manager", None),
+        ],
+    },
+    {
+        "name": "ServiceNow Site Work Order Workflow",
+        "document_type": "ServiceNow Site Work Order",
+        "state_field": "process_status",
+        "states": [
+            ("Created", 0, "Employee"),
+            ("Material Required", 0, "Employee"),
+            ("Material Received", 0, "Employee"),
+            ("Material Issued", 0, "Employee"),
+            ("Material Consumed", 0, "Employee"),
+            ("Reconciliation", 0, "Employee"),
+            ("Pending Final Approval", 0, "General Manager"),
+            ("Completed", 1, "General Manager"),
+        ],
+        "transitions": [
+            ("Pending Final Approval", "Approve Final Closure", "Completed", "General Manager", None),
+            ("Pending Final Approval", "Approve Final Closure", "Completed", "Assistant General Manager", None),
         ],
     },
     {
@@ -109,11 +131,12 @@ WORKFLOWS = [
             ("Draft", "Submit", "Pending Verification", "Stock Manager", None),
             ("Draft", "Submit", "Pending Verification", "Warehouse Manager", None),
             ("Draft", "Submit", "Pending Verification", "System Manager", None),
-            ("Pending Verification", "Approve", "Consumed", "Stock Manager", None),
             ("Pending Verification", "Approve", "Consumed", "Warehouse Manager", None),
-            ("Pending Verification", "Approve", "Consumed", "System Manager", None),
-            ("Pending Verification", "Reject", "Rejected", "Stock Manager", None),
+            ("Pending Verification", "Approve", "Consumed", "Accounts Manager", None),
+            ("Pending Verification", "Approve", "Consumed", "Accounts User", None),
             ("Pending Verification", "Reject", "Rejected", "Warehouse Manager", None),
+            ("Pending Verification", "Reject", "Rejected", "Accounts Manager", None),
+            ("Pending Verification", "Reject", "Rejected", "Accounts User", None),
             ("Consumed", "Cancel", "Cancelled", "Stock Manager", None),
             ("Consumed", "Cancel", "Cancelled", "Warehouse Manager", None),
         ],
@@ -244,26 +267,24 @@ def ensure_workflows():
                     },
                 )
 
-        if definition["document_type"] == "Site Work Order":
+        if definition["document_type"] in ("Site Work Order", "ServiceNow Site Work Order"):
             valid_transitions = []
+            managed_actions = {"Close Work Order", "Complete", "Approve Final Closure"}
             for row in doc.transitions:
-                if (
-                    row.state == "Approved"
-                    and row.next_state == "Cancelled"
-                ):
+                if row.action in managed_actions:
+                    continue
+                if row.state == "Approved" and row.next_state == "Cancelled":
                     continue
                 valid_transitions.append(row)
             doc.set("transitions", valid_transitions)
 
         if definition["document_type"] == "WMS Material Consumption":
             valid_transitions = []
+            allowed_verifiers = {"Warehouse Manager", "Accounts Manager", "Accounts User"}
             for row in doc.transitions:
-                # Two-step consume: never jump Draft → Consumed (that posted GL too early).
-                if (
-                    row.state == "Draft"
-                    and row.action == "Submit"
-                    and row.next_state == "Consumed"
-                ):
+                if row.state == "Pending Verification" and row.action in ("Approve", "Reject") and row.allowed not in allowed_verifiers:
+                    continue
+                if row.state == "Draft" and row.action == "Submit" and row.next_state == "Consumed":
                     continue
                 valid_transitions.append(row)
             doc.set("transitions", valid_transitions)

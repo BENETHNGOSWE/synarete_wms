@@ -84,6 +84,7 @@
       "description": "Required if Used + Unused is less than Issued (e.g. 6 of 10).",
       "fieldname": "shortfall_reason",
       "fieldtype": "Small Text",
+      "in_list_view": 1,
       "label": "Reason if less than issued"
     },
     {

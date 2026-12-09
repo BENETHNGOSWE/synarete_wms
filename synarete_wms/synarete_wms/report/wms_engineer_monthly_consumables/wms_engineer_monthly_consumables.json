@@ -1,0 +1,50 @@
+{
+  "doctype": "Report",
+  "name": "WMS Engineer Monthly Consumables",
+  "report_name": "WMS Engineer Monthly Consumables",
+  "report_type": "Script Report",
+  "is_standard": "Yes",
+  "module": "Synarete WMS",
+  "ref_doctype": "WMS Monthly Consumable Allocation",
+  "filters": [
+    {
+      "fieldname": "engineer",
+      "label": "Engineer",
+      "fieldtype": "Link",
+      "options": "Employee",
+      "reqd": 1
+    },
+    {
+      "fieldname": "month_start",
+      "label": "Month (select first day)",
+      "fieldtype": "Date",
+      "reqd": 1
+    }
+  ],
+  "roles": [
+    {
+      "role": "Warehouse Manager"
+    },
+    {
+      "role": "Stock Manager"
+    },
+    {
+      "role": "Stock User"
+    },
+    {
+      "role": "WMS Viewer"
+    },
+    {
+      "role": "Accounts User"
+    },
+    {
+      "role": "Accounts Manager"
+    },
+    {
+      "role": "System Manager"
+    },
+    {
+      "role": "Warehouse First User"
+    }
+  ]
+}

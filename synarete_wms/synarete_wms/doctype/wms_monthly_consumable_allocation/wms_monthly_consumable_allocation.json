@@ -1,0 +1,164 @@
+{
+  "doctype": "DocType",
+  "name": "WMS Monthly Consumable Allocation",
+  "module": "Synarete WMS",
+  "autoname": "format:WMC-{YYYY}-{#####}",
+  "is_submittable": 1,
+  "track_changes": 1,
+  "field_order": [
+    "engineer",
+    "allocation_date",
+    "month_start",
+    "allocation_type",
+    "status",
+    "reason",
+    "remarks",
+    "items",
+    "approved_by",
+    "approved_on",
+    "stock_entry"
+  ],
+  "fields": [
+    {
+      "fieldname": "engineer",
+      "label": "Engineer",
+      "fieldtype": "Link",
+      "options": "Employee",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "allocation_date",
+      "label": "Allocation Date",
+      "fieldtype": "Date",
+      "default": "Today",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "month_start",
+      "label": "Allocation Month",
+      "fieldtype": "Date",
+      "description": "Select the first day of the month this allocation belongs to.",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "allocation_type",
+      "label": "Allocation Type",
+      "fieldtype": "Select",
+      "options": "Initial Monthly Allocation\nAdditional Allocation",
+      "reqd": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "status",
+      "label": "Allocation Status",
+      "fieldtype": "Select",
+      "options": "Draft\nPending Approval\nApproved\nRejected\nIssued",
+      "default": "Draft",
+      "read_only": 1,
+      "in_list_view": 1
+    },
+    {
+      "fieldname": "reason",
+      "label": "Reason for Additional Allocation",
+      "fieldtype": "Small Text",
+      "depends_on": "eval:doc.allocation_type == 'Additional Allocation'"
+    },
+    {
+      "fieldname": "remarks",
+      "label": "Remarks",
+      "fieldtype": "Small Text"
+    },
+    {
+      "fieldname": "items",
+      "label": "Items",
+      "fieldtype": "Table",
+      "options": "WMS Monthly Consumable Allocation Item",
+      "reqd": 1
+    },
+    {
+      "fieldname": "approved_by",
+      "label": "Approved By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "approved_on",
+      "label": "Approved On",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "stock_entry",
+      "label": "Stock Transfer",
+      "fieldtype": "Link",
+      "options": "Stock Entry",
+      "read_only": 1
+    }
+  ],
+  "permissions": [
+    {
+      "role": "System Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "submit": 1,
+      "cancel": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1
+    },
+    {
+      "role": "Warehouse Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "submit": 1,
+      "cancel": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1
+    },
+    {
+      "role": "Stock Manager",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "submit": 1,
+      "cancel": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1
+    },
+    {
+      "role": "Stock User",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "submit": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1
+    },
+    {
+      "role": "WMS Viewer",
+      "read": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1
+    },
+    {
+      "role": "Warehouse First User",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "submit": 1,
+      "report": 1,
+      "export": 1,
+      "print": 1
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import today
+from frappe.utils import now_datetime, today
 
 from synarete_wms.synarete_wms.utils.qty_rules import (
     normalize_approved_quantity,
@@ -8,12 +8,14 @@ from synarete_wms.synarete_wms.utils.qty_rules import (
 
 SUPPORTED_DOCTYPES = {
     "Site Work Order",
+    "ServiceNow Site Work Order",
     "WMS Material Issue",
     "WMS Material Consumption",
 }
 
 WORKFLOW_NAMES = {
     "Site Work Order": "Site Work Order Workflow",
+    "ServiceNow Site Work Order": "ServiceNow Site Work Order Workflow",
     "WMS Material Issue": "WMS Material Issue Workflow",
     "WMS Material Consumption": "WMS Material Consumption Workflow",
 }
@@ -32,6 +34,23 @@ def _prepare_site_work_order_approval(document):
 
     document.reviewed_by = frappe.session.user
     document.review_date = today()
+
+
+@frappe.whitelist()
+def get_site_work_order_issue_allowances(work_order):
+    """Return item-wise remaining approved MP issue quantities."""
+    from frappe.utils import flt
+    from synarete_wms.synarete_wms.doctype.wms_material_issue.wms_material_issue import _site_work_order_issue_totals
+
+    doc = frappe.get_doc("Site Work Order", work_order)
+    issued = _site_work_order_issue_totals(work_order)
+    result = {}
+    for row in doc.materials or []:
+        if (row.material_type or doc.material_type) != "MP":
+            continue
+        allowance = flt(row.approved_qty) or flt(row.qty)
+        result[row.item_code] = max(0, allowance - issued.get(row.item_code, 0))
+    return result
 
 
 @frappe.whitelist()
@@ -122,10 +141,22 @@ def apply_wms_workflow(doc, action):
 
         if doctype == "Site Work Order" and action in ("Complete", "Close Work Order"):
             from synarete_wms.synarete_wms.utils.closeout import (
+                assert_site_work_order_materials_fully_issued,
                 assert_work_order_reconciled,
             )
 
+            assert_site_work_order_materials_fully_issued(document.name)
             assert_work_order_reconciled("Site Work Order", document.name)
+
+        if doctype in ("Site Work Order", "ServiceNow Site Work Order") and action == "Approve Final Closure":
+            if not roles.intersection({"General Manager", "Assistant General Manager"}):
+                frappe.throw("Only the General Manager or Assistant General Manager can approve final closure.")
+            if doctype == "Site Work Order":
+                document.closure_approved_by = frappe.session.user
+                document.closure_approved_on = now_datetime()
+            else:
+                document.final_approved_by = frappe.session.user
+                document.final_approved_on = now_datetime()
 
         next_state = None
         for state in workflow.states:

@@ -1,6 +1,7 @@
 import unittest
 
 from synarete_wms.synarete_wms.utils.qty_rules import (
+    aggregate_closeout_accountabilities,
     normalize_approved_quantity,
     site_work_order_issue_status_error,
     validate_closeout_quantities,
@@ -33,6 +34,21 @@ class TestWorkOrderApprovalAndCloseoutRules(unittest.TestCase):
         self.assertIn("Use Consume", message)
         self.assertIsNone(validate_reconcile_quantity(3, 3))
         self.assertIn("only 2", validate_reconcile_quantity(3, 2))
+
+    def test_two_issue_batches_aggregate_to_one_closeout_item(self):
+        rows = aggregate_closeout_accountabilities(
+            [
+                {"item_code": "TEST-WMS-17", "issued_qty": 6, "consumed_qty": 0, "returned_qty": 0},
+                {"item_code": "TEST-WMS-17", "issued_qty": 4, "consumed_qty": 0, "returned_qty": 0},
+            ]
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["issued_qty"], 10)
+        self.assertIsNone(
+            validate_closeout_quantities(
+                rows[0]["issued_qty"], used=10, returned_unused=0
+            )
+        )
 
     def test_fully_consumed_material_has_zero_unused_return(self):
         self.assertIsNone(
