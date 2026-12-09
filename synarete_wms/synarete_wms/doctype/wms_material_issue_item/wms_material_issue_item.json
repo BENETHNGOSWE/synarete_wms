@@ -50,8 +50,8 @@
       "fieldname": "approved_qty",
       "fieldtype": "Float",
       "in_list_view": 1,
-      "label": "Approved Quantity",
-      "read_only": 1
+      "label": "Approved Quantity (This Issue)",
+      "description": "Maximum quantity authorized for this issue batch; cannot exceed the remaining approved Work Order quantity."
     },
     {
       "depends_on": "eval:doc.material_type=='MP' || doc.material_type=='Both'",

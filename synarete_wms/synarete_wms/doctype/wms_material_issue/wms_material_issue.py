@@ -20,6 +20,39 @@ from synarete_wms.synarete_wms.utils.htt import (
 )
 
 
+def _site_work_order_issue_totals(work_order):
+    totals = {}
+    rows = frappe.db.sql(
+        """
+        SELECT child.item_code,
+               SUM(CASE WHEN child.fulfilled_qty > 0 THEN child.fulfilled_qty
+                        ELSE child.qty + child.outstanding_applied_qty END) AS issued_qty
+        FROM `tabWMS Material Issue Item` child
+        INNER JOIN `tabWMS Material Issue` issue ON issue.name = child.parent
+        WHERE issue.docstatus = 1 AND issue.site_work_order = %s
+        GROUP BY child.item_code
+        """,
+        work_order,
+        as_dict=True,
+    )
+    for row in rows:
+        totals[row.item_code] = flt(row.issued_qty)
+    return totals
+
+
+@frappe.whitelist()
+def get_site_work_order_issue_allowances(work_order):
+    """Remaining allowed issue qty by Item Code for the new issue form."""
+    doc = frappe.get_doc("Site Work Order", work_order)
+    issued = _site_work_order_issue_totals(work_order)
+    result = {}
+    for row in doc.materials or []:
+        approved = flt(row.approved_qty) or flt(row.qty)
+        remaining = max(0, approved - issued.get(row.item_code, 0))
+        result[row.item_code] = result.get(row.item_code, 0) + remaining
+    return result
+
+
 class WMSMaterialIssue(Document):
     def before_insert(self):
         if not self.issued_by:
@@ -56,8 +89,6 @@ class WMSMaterialIssue(Document):
                 )
             if not self.engineer:
                 self.engineer = snwo.assigned_to
-
-        self._prevent_duplicate_mp_issue()
 
         if self.material_type == "HTT":
             if not self.customer:
@@ -107,6 +138,13 @@ class WMSMaterialIssue(Document):
             for work_order_item in work_order.materials:
                 work_order_items.append(work_order_item)
 
+        prior_issue_totals = (
+            _site_work_order_issue_totals(self.site_work_order)
+            if self.site_work_order
+            else {}
+        )
+        seen_item_codes = set()
+
         for item in self.items:
             matched_work_order_item = None
 
@@ -117,10 +155,25 @@ class WMSMaterialIssue(Document):
 
             if matched_work_order_item:
                 item.requested_qty = matched_work_order_item.qty
-                item.approved_qty = (
-                    matched_work_order_item.approved_qty
-                    or matched_work_order_item.qty
-                )
+                if (item.material_type or self.material_type) == "MP":
+                    if item.item_code in seen_item_codes:
+                        frappe.throw(f"Add {item.item_code} only once per issue transaction.")
+                    seen_item_codes.add(item.item_code)
+                    total_approved = flt(matched_work_order_item.approved_qty) or flt(matched_work_order_item.qty)
+                    remaining_approved = max(0, total_approved - prior_issue_totals.get(item.item_code, 0))
+                    batch_approved = flt(item.approved_qty)
+                    if batch_approved <= 0:
+                        batch_approved = remaining_approved
+                    if batch_approved - remaining_approved > 0.0001:
+                        frappe.throw(
+                            f"Approved quantity for {item.item_code} exceeds the remaining Work Order allowance "
+                            f"({remaining_approved:g})."
+                        )
+                    if batch_approved <= 0:
+                        frappe.throw(f"No approved quantity remains to issue for {item.item_code}.")
+                    item.approved_qty = batch_approved
+                else:
+                    item.approved_qty = flt(item.approved_qty) or flt(matched_work_order_item.approved_qty) or flt(matched_work_order_item.qty)
                 if not item.uom:
                     item.uom = matched_work_order_item.uom
 
@@ -203,22 +256,35 @@ class WMSMaterialIssue(Document):
                     f"New warehouse issue quantity cannot be negative for {item.item_code}."
                 )
 
+            # Partial batches are valid: only enforce the per-batch ceiling.
             # A newly created issue can arrive with the original requested
             # quantity before the browser has loaded the engineer balance.
             # When leftover stock is applied, normalize the physical warehouse
             # quantity to the shortage instead of rejecting the document.
-            if item.use_outstanding and new_issue_qty > maximum_new_issue:
-                item.qty = maximum_new_issue
-            elif new_issue_qty > maximum_new_issue:
-                frappe.throw(
-                    f"New warehouse issue quantity for {item.item_code} cannot exceed "
-                    f"{maximum_new_issue} after applying outstanding stock."
+            if new_issue_qty > maximum_new_issue:
+                # If approved quantity was reduced from the original request,
+                # the form may still carry its old default issue quantity.
+                # Normalize that untouched default to the approved amount;
+                # preserve an error for any independently entered over-issue.
+                untouched_default = (
+                    requested_qty > approved_qty
+                    and abs(new_issue_qty - requested_qty) <= 0.0001
                 )
+                if item.use_outstanding or untouched_default:
+                    item.qty = maximum_new_issue
+                else:
+                    frappe.throw(
+                        f"New warehouse issue quantity for {item.item_code} cannot exceed "
+                        f"{maximum_new_issue} after applying outstanding stock."
+                    )
 
             if flt(item.qty) == 0 and item.outstanding_applied_qty == 0:
                 frappe.throw(
                     f"Enter a quantity to issue or select Use Outstanding Stock for {item.item_code}."
                 )
+
+            if item.fulfilled_qty - approved_qty > 0.0001:
+                frappe.throw(f"Issue quantity for {item.item_code} cannot exceed the approved quantity for this batch.")
 
             if flt(item.qty) > flt(item.warehouse_stock_qty):
                 frappe.throw(
@@ -258,29 +324,6 @@ class WMSMaterialIssue(Document):
         error = site_work_order_issue_status_error(work_order.status)
         if error:
             frappe.throw(f"{self.site_work_order}: {error}")
-
-    def _prevent_duplicate_mp_issue(self):
-        if not self.site_work_order:
-            return
-        if (self.material_type or "") not in ("MP", "Both"):
-            return
-
-        others = frappe.get_all(
-            "WMS Material Issue",
-            filters={
-                "site_work_order": self.site_work_order,
-                "docstatus": 1,
-                "name": ["!=", self.name or ""],
-            },
-            pluck="name",
-            limit_page_length=1,
-        )
-        if others:
-            frappe.throw(
-                f"Site Work Order {self.site_work_order} already has submitted "
-                f"Material Issue {others[0]}. Cancel that issue first, or reuse "
-                "the engineer's leftover Field Issued stock on a later work order."
-            )
 
     def on_submit(self):
         already_posted = bool(self.stock_entry)

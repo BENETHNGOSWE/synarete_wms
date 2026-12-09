@@ -27,6 +27,21 @@ class TestWorkspaceNavigation(FrappeTestCase):
         workspace = frappe.get_doc("Workspace", name)
         return {(row.type, row.link_to) for row in workspace.shortcuts}
 
+    def test_manager_only_links_are_separated_from_general_wms_workspace(self):
+        general = self._workspace_targets("Synarete WMS")
+        manager = self._workspace_targets("Warehouse Manager")
+        for target in (
+            ("DocType", "WMS Settings"),
+            ("DocType", "WMS PO Receive Batch"),
+            ("Report", "Supplier Delivery Progress"),
+            ("Report", "Supplier Outstanding Items"),
+        ):
+            self.assertNotIn(target, general)
+            self.assertIn(target, manager)
+
+        workspace = frappe.get_doc("Workspace", "Warehouse Manager")
+        self.assertEqual({row.role for row in workspace.roles}, {"Warehouse Manager", "System Manager"})
+
     def test_servicenow_workspace_has_operations_and_reports(self):
         self.assertTrue(frappe.db.exists("Workspace", "ServiceNow Dashboard"))
         labels = self._workspace_shortcut_labels("ServiceNow Dashboard")
@@ -73,8 +88,6 @@ class TestWorkspaceNavigation(FrappeTestCase):
             "SNWO Material Traceability",
             "SNWO MP Material Report",
             "WMS Stock Taking Report",
-            "Supplier Delivery Progress",
-            "Supplier Outstanding Items",
             "WMS Engineer and Site Stock",
             "WMS Inventory Movement",
             "WMS Inventory Valuation",
@@ -93,8 +106,13 @@ class TestWorkspaceNavigation(FrappeTestCase):
             "HTT Material Receipt",
             "WMS HTT Return Batch",
             "ServiceNow Site Work Order",
+            "Open Dashboard",
         ):
             self.assertIn(label, labels)
+        page_roles = {
+            row.role for row in frappe.get_doc("Page", "snwo-overview").roles
+        }
+        self.assertIn("Warehouse First User", page_roles)
         targets = self._workspace_targets("Synarete WMS")
         self.assertIn(("Report", "WMS Stock Summary"), targets)
         self.assertIn(("DocType", "Site Work Order"), targets)
@@ -109,7 +127,6 @@ class TestWorkspaceNavigation(FrappeTestCase):
             "Work Orders & Materials",
             "HTT & Consignment Reports",
             "ServiceNow Reports",
-            "Purchasing & Suppliers",
         ):
             self.assertTrue(
                 any(category in value for value in headings),

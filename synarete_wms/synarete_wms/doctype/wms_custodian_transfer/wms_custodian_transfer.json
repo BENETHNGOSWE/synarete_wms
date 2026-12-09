@@ -133,6 +133,11 @@
       "role": "Stock User",
       "read": 1,
       "report": 1
+    },
+    {
+      "role": "Warehouse First User",
+      "read": 1,
+      "report": 1
     }
   ],
   "sort_field": "modified",

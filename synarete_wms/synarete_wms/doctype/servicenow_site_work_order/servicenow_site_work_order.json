@@ -23,6 +23,10 @@
     "order_type",
     "process_status",
     "material_closeout",
+    "final_approval_requested_by",
+    "final_approval_requested_on",
+    "final_approved_by",
+    "final_approved_on",
     "mp_material_used",
     "awaiting_warehouse_issue",
     "interchange_count",
@@ -176,7 +180,7 @@
       "in_list_view": 1,
       "in_filter": 1,
       "label": "Material Process Status",
-      "options": "Created\nMaterial Required\nMaterial Received\nMaterial Issued\nMaterial Consumed\nReconciliation\nCompleted",
+      "options": "Created\nMaterial Required\nMaterial Received\nMaterial Issued\nMaterial Consumed\nReconciliation\nPending Final Approval\nCompleted",
       "read_only": 1
     },
     {
@@ -381,6 +385,32 @@
       "label": "Awaiting Material",
       "read_only": 1,
       "description": "Warehouse still needs to Receive and/or Issue material for this work order. New material WOs stay here until issued."
+    },
+    {
+      "fieldname": "final_approval_requested_by",
+      "label": "Closure Requested By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "final_approval_requested_on",
+      "label": "Closure Requested On",
+      "fieldtype": "Datetime",
+      "read_only": 1
+    },
+    {
+      "fieldname": "final_approved_by",
+      "label": "Final Closure Approved By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "final_approved_on",
+      "label": "Final Closure Approved On",
+      "fieldtype": "Datetime",
+      "read_only": 1
     }
   ],
   "is_submittable": 0,
@@ -439,6 +469,30 @@
     },
     {
       "role": "WMS Engineer",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "export": 1,
+      "print": 1
+    },
+    {
+      "role": "General Manager",
+      "read": 1,
+      "write": 1,
+      "export": 1,
+      "print": 1,
+      "report": 1
+    },
+    {
+      "role": "Assistant General Manager",
+      "read": 1,
+      "write": 1,
+      "export": 1,
+      "print": 1,
+      "report": 1
+    },
+    {
+      "role": "Warehouse First User",
       "read": 1,
       "write": 1,
       "create": 1,

@@ -7,6 +7,9 @@ WMS_ROLES = [
     "Warehouse Manager",
     "WMS Viewer",
     "WMS Engineer",
+    "General Manager",
+    "Assistant General Manager",
+    "Warehouse First User",
 ]
 
 

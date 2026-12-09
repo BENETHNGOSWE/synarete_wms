@@ -174,8 +174,21 @@ frappe.ui.form.on("WMS Material Issue Item", {
         );
     },
 
+    approved_qty(frm, cdt, cdn) {
+        const row = locals[cdt] && locals[cdt][cdn];
+        if (!row || material_type_for_row(frm, row) === "HTT") return;
+
+        const approved = flt(row.approved_qty || 0);
+        const previous = flt(row.previous_outstanding_qty || 0);
+        const applied = row.use_outstanding ? Math.min(previous, approved) : 0;
+        row.outstanding_applied_qty = applied;
+        row.qty = Math.max(0, approved - applied);
+        row.fulfilled_qty = applied + flt(row.qty);
+        frm.refresh_field("items");
+    },
+
     use_outstanding(frm, cdt, cdn) {
-        const row = locals[cdt][cdn];
+        const row = locals[cdt] && locals[cdt][cdn];
         if (!row || material_type_for_row(frm, row) === "HTT") return;
 
         const approved = flt(row.approved_qty || row.requested_qty || 0);
@@ -295,7 +308,21 @@ function load_site_work_order(frm) {
         });
 
         frm.refresh_field("items");
-        refresh_all_mp_outstanding(frm);
+        frappe.xcall(
+            "synarete_wms.synarete_wms.utils.workflow_api.get_site_work_order_issue_allowances",
+            { work_order: work_order_name }
+        ).then((allowances) => {
+            if (frm.doc.site_work_order !== work_order_name) return;
+            (frm.doc.items || []).forEach((row) => {
+                if (material_type_for_row(frm, row) !== "MP") return;
+                const remaining = flt((allowances || {})[row.item_code] || 0);
+                row.approved_qty = remaining;
+                row.qty = remaining;
+                row.fulfilled_qty = remaining;
+            });
+            frm.refresh_field("items");
+            refresh_all_mp_outstanding(frm);
+        });
     }).finally(() => {
         if (frm.__wms_loading_site_work_order === work_order_name) {
             frm.__wms_loading_site_work_order = null;
@@ -330,6 +357,7 @@ function refresh_mp_outstanding(frm, row) {
         {
             engineer: engineer,
             item_code: row.item_code,
+            site_work_order: frm.doc.site_work_order,
         }
     ).then((value) => {
         const current = locals[row.doctype] && locals[row.doctype][row_name];

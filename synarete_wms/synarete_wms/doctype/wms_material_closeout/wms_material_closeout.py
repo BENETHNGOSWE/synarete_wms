@@ -2,7 +2,10 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import flt, today
 
-from synarete_wms.synarete_wms.utils.closeout import post_closeout_stock
+from synarete_wms.synarete_wms.utils.closeout import (
+    assert_site_work_order_materials_fully_issued,
+    post_closeout_stock,
+)
 from synarete_wms.synarete_wms.utils.qty_rules import (
     closeout_shortfall,
     validate_closeout_quantities,
@@ -35,6 +38,9 @@ class WMSMaterialCloseout(Document):
             frappe.throw(
                 f"Closeout {existing} is already submitted for {self.work_order}."
             )
+
+        if self.work_order_type == "Site Work Order":
+            assert_site_work_order_materials_fully_issued(self.work_order)
 
         self._fill_from_work_order()
         self._ensure_issued_items()
@@ -92,6 +98,7 @@ class WMSMaterialCloseout(Document):
             return
 
         entered_by_code = {}
+        entered_by_accountability = {}
         entered_by_index = []
         for row in self.items or []:
             payload = {
@@ -102,10 +109,20 @@ class WMSMaterialCloseout(Document):
             entered_by_index.append(payload)
             if row.item_code:
                 entered_by_code[row.item_code] = payload
+            if row.accountability:
+                entered_by_accountability[row.accountability] = payload
 
         self.set("items", [])
+        code_counts = {}
+        for line in lines:
+            code_counts[line["item_code"]] = code_counts.get(line["item_code"], 0) + 1
+
         for index, line in enumerate(lines):
-            extra = entered_by_code.get(line["item_code"])
+            extra = entered_by_accountability.get(line.get("accountability"))
+            # Item Code alone is not a unique key when an item was issued in
+            # multiple batches; never copy one batch's quantities to another.
+            if extra is None and code_counts.get(line["item_code"], 0) == 1:
+                extra = entered_by_code.get(line["item_code"])
             if extra is None and index < len(entered_by_index):
                 extra = entered_by_index[index]
             extra = extra or {}

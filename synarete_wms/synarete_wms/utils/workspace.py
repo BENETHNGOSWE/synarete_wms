@@ -16,10 +16,9 @@ WMS_WORKSPACE_SECTIONS = [
             {"label": "WMS Material Closeout", "type": "DocType", "link_to": "WMS Material Closeout", "icon": "list"},
             {"label": "Material Return Record", "type": "DocType", "link_to": "Material Return Record", "icon": "list"},
             {"label": "WMS Material Allocation", "type": "DocType", "link_to": "WMS Material Allocation", "icon": "list"},
+            {"label": "Monthly Consumable Allocation", "type": "DocType", "link_to": "WMS Monthly Consumable Allocation", "icon": "list"},
             {"label": "WMS Custodian Transfer", "type": "DocType", "link_to": "WMS Custodian Transfer", "icon": "list"},
-            {"label": "WMS PO Receive Batch", "type": "DocType", "link_to": "WMS PO Receive Batch", "icon": "list"},
             {"label": "Stock Taking Entry", "type": "DocType", "link_to": "Stock Taking Entry", "icon": "list"},
-            {"label": "WMS Settings", "type": "DocType", "link_to": "WMS Settings", "icon": "list"},
         ],
     ),
     (
@@ -52,6 +51,8 @@ WMS_WORKSPACE_SECTIONS = [
             {"label": "WMS Stock Reconciliation Exceptions", "type": "Report", "link_to": "WMS Stock Reconciliation Exceptions", "icon": "table"},
             {"label": "WMS Asset Movement Report", "type": "Report", "link_to": "WMS Asset Movement Report", "icon": "table"},
             {"label": "WMS Engineer and Site Stock", "type": "Report", "link_to": "WMS Engineer and Site Stock", "icon": "table"},
+            {"label": "Engineer Monthly Consumables", "type": "Report", "link_to": "WMS Engineer Monthly Consumables", "icon": "table"},
+            {"label": "Annual Engineer Consumables", "type": "Report", "link_to": "WMS Annual Engineer Consumables", "icon": "table"},
         ],
     ),
     (
@@ -81,6 +82,17 @@ WMS_WORKSPACE_SECTIONS = [
             {"label": "SNWO Material Lifecycle", "type": "Report", "link_to": "SNWO Material Lifecycle", "icon": "table"},
             {"label": "SNWO Interchange Report", "type": "Report", "link_to": "SNWO Interchange Report", "icon": "table"},
             {"label": "SNWO MP Material Report", "type": "Report", "link_to": "SNWO MP Material Report", "icon": "table"},
+        ],
+    ),
+]
+
+
+WAREHOUSE_MANAGER_WORKSPACE_SECTIONS = [
+    (
+        "Warehouse Manager Operations",
+        [
+            {"label": "WMS Settings", "type": "DocType", "link_to": "WMS Settings", "icon": "list"},
+            {"label": "WMS PO Receive Batch", "type": "DocType", "link_to": "WMS PO Receive Batch", "icon": "list"},
         ],
     ),
     (
@@ -141,6 +153,7 @@ def ensure_workspace():
         frappe.log_error(frappe.get_traceback(), "WMS ServiceNow dashboard workspace")
 
     ensure_wms_workspace()
+    ensure_warehouse_manager_workspace()
 
 
 def _target_exists(shortcut):
@@ -228,27 +241,60 @@ def ensure_wms_workspace():
         workspace.save(ignore_permissions=True)
 
 
+def ensure_warehouse_manager_workspace():
+    """Keep manager-only links off the public warehouse dashboard."""
+    name = "Warehouse Manager"
+    if frappe.db.exists("Workspace", name):
+        workspace = frappe.get_doc("Workspace", name)
+    else:
+        workspace = frappe.new_doc("Workspace")
+        workspace.name = name
+        workspace.title = name
+        workspace.label = name
+        workspace.module = "Synarete WMS"
+
+    workspace.title = name
+    workspace.label = name
+    workspace.module = "Synarete WMS"
+    workspace.public = 1
+    workspace.is_hidden = 0
+    workspace.content = _workspace_content(WAREHOUSE_MANAGER_WORKSPACE_SECTIONS)
+    _set_workspace_shortcuts(workspace, WAREHOUSE_MANAGER_WORKSPACE_SECTIONS)
+    workspace.set("roles", [])
+    for role in ("Warehouse Manager", "System Manager"):
+        if frappe.db.exists("Role", role):
+            workspace.append("roles", {"role": role})
+    if workspace.is_new():
+        workspace.insert(ignore_permissions=True)
+    else:
+        workspace.save(ignore_permissions=True)
+
+
 def ensure_servicenow_dashboard_page():
     if frappe.db.exists("Page", "snwo-overview"):
-        return
-    page = frappe.get_doc(
-        {
-            "doctype": "Page",
-            "page_name": "snwo-overview",
-            "title": "ServiceNow Dashboard",
-            "module": "Synarete WMS",
-            "standard": "Yes",
-        }
-    )
+        page = frappe.get_doc("Page", "snwo-overview")
+    else:
+        page = frappe.new_doc("Page")
+        page.page_name = "snwo-overview"
+        page.title = "ServiceNow Dashboard"
+        page.module = "Synarete WMS"
+        page.standard = "Yes"
+
+    existing_roles = {row.role for row in page.roles}
     for role in (
         "System Manager",
         "Stock Manager",
         "Warehouse Manager",
         "WMS Viewer",
         "Stock User",
+        "Warehouse First User",
     ):
-        page.append("roles", {"role": role})
-    page.insert(ignore_permissions=True)
+        if frappe.db.exists("Role", role) and role not in existing_roles:
+            page.append("roles", {"role": role})
+    if page.is_new():
+        page.insert(ignore_permissions=True)
+    else:
+        page.save(ignore_permissions=True)
 
 
 def ensure_servicenow_dashboard_workspace():

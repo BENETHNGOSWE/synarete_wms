@@ -88,6 +88,36 @@ def validate_reconcile_quantity(quantity, remaining):
     return None
 
 
+def aggregate_closeout_accountabilities(rows):
+    """Collapse multiple issue batches into one cumulative closeout row per item."""
+    result = {}
+    for row in rows or []:
+        item_code = row.get("item_code")
+        if not item_code:
+            continue
+        issued = max(
+            0.0,
+            _num(row.get("issued_qty"))
+            + _num(row.get("carried_forward_qty"))
+            - _num(row.get("transferred_out_qty")),
+        )
+        if issued <= 0:
+            continue
+        bucket = result.setdefault(
+            item_code,
+            {
+                "item_code": item_code,
+                "issued_qty": 0.0,
+                "previously_used_qty": 0.0,
+                "previously_returned_qty": 0.0,
+            },
+        )
+        bucket["issued_qty"] += issued
+        bucket["previously_used_qty"] += _num(row.get("consumed_qty"))
+        bucket["previously_returned_qty"] += _num(row.get("returned_qty"))
+    return list(result.values())
+
+
 def validate_closeout_quantities(
     issued,
     used,
@@ -122,6 +152,49 @@ def validate_closeout_quantities(
             f"Issued {issued}."
         )
     return None
+
+
+def validate_monthly_allocation(allocation_type, reason, quantity, initial_exists=False):
+    """Validate a monthly operational consumables transaction."""
+    if _num(quantity) <= 0:
+        return "Allocation quantity must be greater than zero."
+    if allocation_type == "Additional Allocation" and not str(reason or "").strip():
+        return "A reason is required for an additional allocation."
+    if allocation_type == "Initial Monthly Allocation" and initial_exists:
+        return "An initial monthly allocation already exists for this engineer and month."
+    if allocation_type not in ("Initial Monthly Allocation", "Additional Allocation"):
+        return "Select Initial Monthly Allocation or Additional Allocation."
+    return None
+
+
+def monthly_allocation_totals(rows):
+    """Aggregate allocation detail rows by item, preserving reason/date history."""
+    result = {}
+    for row in rows or []:
+        item = row.get("item_code")
+        bucket = result.setdefault(item, {"initial_qty": 0.0, "additional_qty": 0.0, "total_qty": 0.0, "details": ""})
+        qty = _num(row.get("qty"))
+        if row.get("allocation_type") == "Initial Monthly Allocation":
+            bucket["initial_qty"] += qty
+        else:
+            bucket["additional_qty"] += qty
+        bucket["total_qty"] += qty
+        detail = f"{row.get('date', '')}: {qty}"
+        if row.get("reason"):
+            detail += f" — {row['reason']}"
+        bucket["details"] = "; ".join(filter(None, (bucket["details"], detail)))
+    return result
+
+
+def annual_item_totals(rows):
+    """Return 12 month totals and annual total for an item's allocation rows."""
+    totals = {month: 0.0 for month in range(1, 13)}
+    for row in rows or []:
+        month = int(_num(row.get("month_no")))
+        if 1 <= month <= 12:
+            totals[month] += _num(row.get("qty"))
+    totals["total"] = sum(totals.values())
+    return totals
 
 
 def closeout_shortfall(issued, used, returned_unused):

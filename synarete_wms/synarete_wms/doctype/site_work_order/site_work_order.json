@@ -30,6 +30,8 @@
     "completion_section",
     "completion_date",
     "completion_notes",
+    "closure_approved_by",
+    "closure_approved_on",
     "amended_from"
   ],
   "fields": [
@@ -109,7 +111,7 @@
       "in_filter": 1,
       "in_list_view": 1,
       "label": "Status",
-      "options": "Draft\nPending Stock Review\nApproved\nRejected\nIssued\nIn Progress\nCompleted\nClosed\nCancelled",
+      "options": "Draft\nPending Stock Review\nApproved\nRejected\nIssued\nIn Progress\nPending Final Approval\nCompleted\nClosed\nCancelled",
       "read_only": 1
     },
     {
@@ -195,6 +197,19 @@
       "options": "Site Work Order",
       "print_hide": 1,
       "read_only": 1
+    },
+    {
+      "fieldname": "closure_approved_by",
+      "label": "Final Closure Approved By",
+      "fieldtype": "Link",
+      "options": "User",
+      "read_only": 1
+    },
+    {
+      "fieldname": "closure_approved_on",
+      "label": "Final Closure Approved On",
+      "fieldtype": "Datetime",
+      "read_only": 1
     }
   ],
   "is_submittable": 1,
@@ -213,7 +228,6 @@
       "delete": 1,
       "report": 1,
       "export": 1,
-      "import": 1,
       "print": 1,
       "email": 1
     },
@@ -262,6 +276,30 @@
     },
     {
       "role": "WMS Engineer",
+      "read": 1,
+      "write": 1,
+      "create": 1,
+      "submit": 1,
+      "print": 1
+    },
+    {
+      "role": "General Manager",
+      "read": 1,
+      "write": 1,
+      "submit": 1,
+      "report": 1,
+      "print": 1
+    },
+    {
+      "role": "Assistant General Manager",
+      "read": 1,
+      "write": 1,
+      "submit": 1,
+      "report": 1,
+      "print": 1
+    },
+    {
+      "role": "Warehouse First User",
       "read": 1,
       "write": 1,
       "create": 1,
